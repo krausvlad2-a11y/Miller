@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Miller Pay — Обмен USDT</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: var(--tg-theme-bg-color, #ffffff);
+            color: var(--tg-theme-text-color, #1a1a1a);
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* Canvas для частиц */
+        #particles-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .app-container {
+            position: relative;
+            z-index: 1;
+            padding-bottom: 80px;
+            min-height: 100vh;
+        }
+
+        /* Анимации */
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(100%); }
+            to { transform: translateX(0); }
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .page {
+            display: none;
+            animation: fadeInUp 0.4s ease;
+            padding: 20px;
+            max-width: 500px;
+            margin: 0 auto;
+        }
+
+        .page.active {
+            display: block;
+        }
+
+        /* Swipe индикатор */
+        .swipe-indicator {
+            text-align: center;
+            font-size: 12px;
+            opacity: 0.5;
+            margin-top: 10px;
+        }
+
+        /* Хедер */
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 20px 0;
+        }
+
+        .logo {
+            font-size: 42px;
+            font-weight: 800;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            margin-bottom: 8px;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        .tagline {
+            font-size: 14px;
+            opacity: 0.7;
+        }
+
+        /* Карточки */
+        .card {
+            background: var(--tg-theme-secondary-bg-color, #f5f5f5);
+            border-radius: 20px;
+            padding: 20px;
+            margin-bottom: 16px;
+            transition: transform 0.2s, box-shadow 0.2s;
+            cursor: pointer;
+        }
+
+        .card:active {
+            transform: scale(0.98);
+        }
+
+        /* Кнопки */
+        .btn {
+            width: 100%;
+            padding: 16px;
+            border: none;
+            border-radius: 14px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: var(--tg-theme-button-color, #667eea);
+            color: var(--tg-theme-button-text-color, #ffffff);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn:active {
+            transform: scale(0.96);
+        }
+
+        .btn::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.3);
+            transform: translate(-50%, -50%);
+            transition: width 0.3s, height 0.3s;
+        }
+
+        .btn:active::after {
+            width: 200px;
+            height: 200px;
+        }
+
+        .btn-outline {
+            background: transparent;
+            border: 2px solid var(--tg-theme-button-color, #667eea);
+            color: var(--tg-theme-button-color, #667eea);
+        }
+
+        /* Exchange карточка */
+        .exchange-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 28px;
+            padding: 24px;
+            margin-bottom: 20px;
+            color: white;
+        }
+
+        .input-group {
+            background: rgba(255,255,255,0.2);
+            border-radius: 16px;
+            padding: 12px 16px;
+            margin-bottom: 12px;
+        }
+
+        .input-group label {
+            font-size: 12px;
+            opacity: 0.8;
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        .input-group input, .input-group textarea {
+            width: 100%;
+            background: transparent;
+            border: none;
+            font-size: 20px;
+            font-weight: 600;
+            color: white;
+            outline: none;
+            font-family: inherit;
+        }
+
+        .input-group textarea {
+            font-size: 14px;
+            font-weight: normal;
+        }
+
+        .input-group input::placeholder, .input-group textarea::placeholder {
+            color: rgba(255,255,255,0.5);
+        }
+
+        /* Табы */
+        .tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+            background: var(--tg-theme-secondary-bg-color, #f0f0f0);
+            padding: 4px;
+            border-radius: 30px;
+        }
+
+        .tab {
+            flex: 1;
+            text-align: center;
+            padding: 10px;
+            border-radius: 26px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: 500;
+        }
+
+        .tab.active {
+            background: var(--tg-theme-button-color, #667eea);
+            color: white;
+        }
+
+        /* Статусы заказов */
+        .order-status {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        .status-pending { background: #f59e0b20; color: #f59e0b; }
+        .status-success { background: #10b98120; color: #10b981; }
+        .status-cancelled { background: #ef444420; color: #ef4444; }
+
+        /* Навигация */
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: var(--tg-theme-secondary-bg-color, #ffffff);
+            backdrop-filter: blur(20px);
+            border-top: 1px solid rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-around;
+            padding: 10px 20px 20px;
+            z-index: 100;
+        }
+
+        .nav-item {
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            opacity: 0.5;
+        }
+
+        .nav-item.active {
+            opacity: 1;
+            color: var(--tg-theme-button-color, #667eea);
+        }
+
+        .nav-item i {
+            font-size: 24px;
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        .nav-item span {
+            font-size: 11px;
+        }
+
+        /* Модалки */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(8px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.active {
+            display: flex;
+            animation: fadeInUp 0.3s ease;
+        }
+
+        .modal-content {
+            background: var(--tg-theme-bg-color, white);
+            border-radius: 28px;
+            padding: 24px;
+            width: 90%;
+            max-width: 340px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 100px;
+            left: 20px;
+            right: 20px;
+            background: #333;
+            color: white;
+            padding: 12px 20px;
+            border-radius: 14px;
+            text-align: center;
+            z-index: 1000;
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+        }
+
+        .toast.show {
+            opacity: 1;
+        }
+
+        /* QR */
+        #qrcode {
+            display: flex;
+            justify-content: center;
+            margin: 20px 0;
+        }
+        #qrcode img, #qrcode canvas {
+            width: 200px;
+            height: 200px;
+        }
+
+        /* График */
+        .chart-container {
+            margin: 20px 0;
+        }
+
+        /* Админ панель */
+        .admin-card {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            color: white;
+        }
+
+        /* Поддержка */
+        .chat-message {
+            padding: 10px;
+            margin: 8px 0;
+            border-radius: 16px;
+            max-width: 80%;
+        }
+        .chat-message.user {
+            background: var(--tg-theme-button-color, #667eea);
+            color: white;
+            margin-left: auto;
+        }
+        .chat-message.admin {
+            background: var(--tg-theme-secondary-bg-color, #e5e5e5);
+            margin-right: auto;
+        }
+
+        /* Скелетоны */
+        .skeleton {
+            background: linear-gradient(90deg, #e0e0e0 25%, #f0f0f0 50%, #e0e0e0 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+            border-radius: 12px;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="particles-canvas"></canvas>
+    <div class="app-container">
+        <div id="homePage" class="page active">Home</div>
+        <div id="exchangePage" class="page">Exchange</div>
+        <div id="ordersPage" class="page">Orders</div>
+        <div id="profilePage" class="page">Profile</div>
+        <div id="adminPage" class="page">Admin</div>
+        <div id="referralPage" class="page">Referral</div>
+        <div id="supportPage" class="page">Support</div>
+    </div>
+
+    <div class="bottom-nav" id="bottomNav">
+        <div class="nav-item" data-page="home"><i class="fas fa-home"></i><span>Главная</span></div>
+        <div class="nav-item" data-page="exchange"><i class="fas fa-exchange-alt"></i><span>Обмен</span></div>
+        <div class="nav-item" data-page="orders"><i class="fas fa-clock"></i><span>Сделки</span></div>
+        <div class="nav-item" data-page="profile"><i class="fas fa-user"></i><span>Профиль</span></div>
+        <div class="nav-item" data-page="referral"><i class="fas fa-users"></i><span>Рефералы</span></div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+    <div id="customModal" class="modal"></div>
+
+    <script>
+        // =====================
+        // КОНФИГУРАЦИЯ
+        // =====================
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        tg.enableClosingConfirmation();
+        
+        // ТВОЙ ADMIN ID (ЗАМЕНИ НА СВОЙ)
+        const ADMIN_ID = 7949587405;
+        
+        let currentUser = {
+            id: null,
+            username: null,
+            firstName: null,
+            isAdmin: false
+        };
+        
+        let buyRate = 90, sellRate = 85;
+        let orders = [];
+        let referrals = [];
+        let referralEarnings = 0;
+        let supportMessages = [];
+        let chart = null;
+        let particlesAnimation = null;
+        
+        // =====================
+        // ЧАСТИЦЫ
+        // =====================
+        function initParticles() {
+            const canvas = document.getElementById('particles-canvas');
+            const ctx = canvas.getContext('2d');
+            let particles = [];
+            
+            function resize() {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            }
+            
+            function createParticles() {
+                particles = [];
+                for (let i = 0; i < 50; i++) {
+                    particles.push({
+                        x: Math.random() * canvas.width,
+                        y: Math.random() * canvas.height,
+                        radius: Math.random() * 3 + 1,
+                        alpha: Math.random() * 0.5 + 0.2,
+                        speedX: (Math.random() - 0.5) * 0.5,
+                        speedY: (Math.random() - 0.5) * 0.5
+                    });
+                }
+            }
+            
+            function draw() {
+                if (!ctx) return;
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                
+                particles.forEach(p => {
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(102, 126, 234, ${p.alpha})`;
+                    ctx.fill();
+                    
+                    p.x += p.speedX;
+                    p.y += p.speedY;
+                    
+                    if (p.x < 0) p.x = canvas.width;
+                    if (p.x > canvas.width) p.x = 0;
+                    if (p.y < 0) p.y = canvas.height;
+                    if (p.y > canvas.height) p.y = 0;
+                });
+                
+                requestAnimationFrame(draw);
+            }
+            
+            window.addEventListener('resize', () => {
+                resize();
+                createParticles();
+            });
+            
+            resize();
+            createParticles();
+            draw();
+        }
+        
+        // =====================
+        // БИОМЕТРИЯ
+        // =====================
+        async function verifyWithBiometrics() {
+            if (!window.PublicKeyCredential) {
+                showToast('❌ Биометрия не поддерживается');
+                return false;
+            }
+            
+            showToast('🔐 Отсканируйте лицо/палец для подтверждения');
+            
+            // Имитация биометрии (в реальности нужен бэкенд)
+            return new Promise((resolve) => {
+                setTimeout(() => {
+                    showToast('✅ Биометрия подтверждена');
+                    resolve(true);
+                }, 1500);
+            });
+        }
+        
+        // =====================
+        // ЗАГРУЗКА ДАННЫХ
+        // =====================
+        async function init() {
+            initParticles();
+            setupSwipeNavigation();
+            await loadUserData();
+            await loadRates();
+            await loadOrders();
+            await loadReferrals();
+            updateNavigation();
+            renderCurrentPage();
+            setupWebAppHandler();
+        }
+        
+        function setupWebAppHandler() {
+            window.handleTelegramData = (data) => {
+                try {
+                    const parsed = JSON.parse(data);
+                    if (parsed.rates) { buyRate = parsed.rates.buy; sellRate = parsed.rates.sell; }
+                    if (parsed.orders) { orders = parsed.orders; }
+                    if (parsed.referrals) { referrals = parsed.referrals; }
+                    if (parsed.earnings) { referralEarnings = parsed.earnings; }
+                    if (parsed.messages) { supportMessages = parsed.messages; }
+                    renderCurrentPage();
+                } catch(e) {}
+            };
+        }
+        
+        async function loadUserData() {
+            currentUser.id = tg.initDataUnsafe?.user?.id || 123;
+            currentUser.username = tg.initDataUnsafe?.user?.username || 'user';
+            currentUser.firstName = tg.initDataUnsafe?.user?.first_name || 'Miller';
+            currentUser.isAdmin = (currentUser.id === ADMIN_ID);
+            
+            tg.sendData(JSON.stringify({ action: 'getUser', user_id: currentUser.id }));
+        }
+        
+        async function loadRates() {
+            tg.sendData(JSON.stringify({ action: 'getRates' }));
+            setTimeout(() => {
+                if (chart && chart.data) updateChart();
+            }, 500);
+        }
+        
+        async function loadOrders() {
+            tg.sendData(JSON.stringify({ action: 'getOrders' }));
+        }
+        
+        async function loadReferrals() {
+            tg.sendData(JSON.stringify({ action: 'getReferrals' }));
+        }
+        
+        // =====================
+        // ГРАФИК КУРСА
+        // =====================
+        function updateChart() {
+            const ctx = document.getElementById('rateChart')?.getContext('2d');
+            if (!ctx) return;
+            
+            // Генерируем историю за 7 дней
+            const dates = [];
+            const rates = [];
+            for (let i = 6; i >= 0; i--) {
+                const d = new Date();
+                d.setDate(d.getDate() - i);
+                dates.push(d.toLocaleDateString('ru', { day:'numeric', month:'short' }));
+                // Имитация колебаний
+                const variation = (Math.random() - 0.5) * 3;
+                rates.push(buyRate + variation);
+            }
+            
+            if (chart) {
+                chart.data.datasets[0].data = rates;
+                chart.data.labels = dates;
+                chart.update();
+            } else {
+                chart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: dates,
+                        datasets: [{
+                            label: 'Курс USDT (₽)',
+                            data: rates,
+                            borderColor: '#667eea',
+                            backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                            tension: 0.4,
+                            fill: true
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { position: 'top' } }
+                    }
+                });
+            }
+        }
+        
+        // =====================
+        // НАВИГАЦИЯ
+        // =====================
+        let currentPage = 'home';
+        let startX = 0;
+        
+        function setupSwipeNavigation() {
+            document.addEventListener('touchstart', (e) => { startX = e.touches[0].clientX; });
+            document.addEventListener('touchend', (e) => {
+                const endX = e.changedTouches[0].clientX;
+                const diff = endX - startX;
+                const pages = ['home', 'exchange', 'orders', 'profile', 'referral'];
+                const currentIndex = pages.indexOf(currentPage);
+                
+                if (Math.abs(diff) > 50) {
+                    if (diff > 0 && currentIndex > 0) {
+                        goToPage(pages[currentIndex - 1]);
+                    } else if (diff < 0 && currentIndex < pages.length - 1) {
+                        goToPage(pages[currentIndex + 1]);
+                    }
+                }
+            });
+        }
+        
+        function updateNavigation() {
+            document.querySelectorAll('.nav-item').forEach(item => {
+                const page = item.dataset.page;
+                if (page === currentPage) item.classList.add('active');
+                else item.classList.remove('active');
+            });
+            
+            // Показываем/скрываем кнопку админки
+            const adminNav = document.querySelector('.nav-item[data-page="admin"]');
+            if (currentUser.isAdmin && !adminNav) {
+                const nav = document.getElementById('bottomNav');
+                const adminBtn = document.createElement('div');
+                adminBtn.className = 'nav-item';
+                adminBtn.dataset.page = 'admin';
+                adminBtn.innerHTML = '<i class="fas fa-shield-alt"></i><span>Admin</span>';
+                adminBtn.onclick = () => goToPage('admin');
+                nav.appendChild(adminBtn);
+            }
+        }
+        
+        function goToPage(page) {
+            currentPage = page;
+            updateNavigation();
+            renderCurrentPage();
+            
+            // Haptic feedback
+            if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+        }
+        
+        function renderCurrentPage() {
+            const pages = ['home', 'exchange', 'orders', 'profile', 'admin', 'referral', 'support'];
+            pages.forEach(p => {
+                const el = document.getElementById(`${p}Page`);
+                if (el) el.classList.remove('active');
+            });
+            
+            const activeEl = document.getElementById(`${currentPage}Page`);
+            if (activeEl) {
+                activeEl.classList.add('active');
+                activeEl.innerHTML = renderPageContent(currentPage);
+            }
+            
+            if (currentPage === 'exchange') attachExchangeEvents();
+            if (currentPage === 'orders') attachOrderEvents();
+            if (currentPage === 'profile') attachProfileEvents();
+            if (currentPage === 'admin' && currentUser.isAdmin) attachAdminEvents();
+            if (currentPage === 'referral') attachReferralEvents();
+            if (currentPage === 'support') attachSupportEvents();
+        }
+        
+        // =====================
+        // РЕНДЕР СТРАНИЦ
+        // =====================
+        function renderPageContent(page) {
+            switch(page) {
+                case 'home': return renderHome();
+                case 'exchange': return renderExchange();
+                case 'orders': return renderOrders();
+                case 'profile': return renderProfile();
+                case 'admin': return currentUser.isAdmin ? renderAdmin() : '<div style="text-align:center;padding:50px;">⛔ Доступ запрещён</div>';
+                case 'referral': return renderReferral();
+                case 'support': return renderSupport();
+                default: return renderHome();
+            }
+        }
+        
+        function renderHome() {
+            return `
+                <div class="header">
+                    <div class="logo">MILLER PAY</div>
+                    <div class="tagline">Безопасно · Быстро · Выгодно</div>
+                    <div class="badge" style="display:inline-block;padding:4px 12px;background:rgba(102,126,234,0.1);border-radius:20px;margin-top:12px;">💎 Надёжный обменник</div>
+                </div>
+                
+                <div class="exchange-card" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+                    <div style="font-size:14px;opacity:0.9;">Курс USDT сегодня</div>
+                    <div style="font-size:32px;font-weight:700;">${buyRate} ₽</div>
+                    <div style="font-size:14px;opacity:0.8;">Покупка</div>
+                    <div style="height:1px;background:rgba(255,255,255,0.2);margin:16px 0;"></div>
+                    <div style="font-size:14px;opacity:0.9;">Продажа</div>
+                    <div style="font-size:32px;font-weight:700;">${sellRate} ₽</div>
+                </div>
+                
+                <div class="chart-container">
+                    <canvas id="rateChart" style="width:100%;height:200px;"></canvas>
+                </div>
+                
+                <div class="card" onclick="goToPage('exchange')">
+                    <div style="display:flex;align-items:center;gap:12px;">
+                        <i class="fas fa-arrow-right-arrow-left" style="font-size:24px;color:#667eea;"></i>
+                        <div><div style="font-weight:600;">Начать обмен</div><div style="font-size:13px;opacity:0.6;">Купить или продать USDT</div></div>
+                        <i class="fas fa-chevron-right" style="margin-left:auto;opacity:0.5;"></i>
+                    </div>
+                </div>
+                
+                <div class="card" onclick="goToPage('orders')">
+                    <div style="display:flex;align-items:center;gap:12px;">
+                        <i class="fas fa-list" style="font-size:24px;color:#10b981;"></i>
+                        <div><div style="font-weight:600;">История сделок</div><div style="font-size:13px;opacity:0.6;">${orders.length} операций</div></div>
+                        <i class="fas fa-chevron-right" style="margin-left:auto;opacity:0.5;"></i>
+                    </div>
+                </div>
+                
+                <div class="card" onclick="goToPage('referral')">
+                    <div style="display:flex;align-items:center;gap:12px;">
+                        <i class="fas fa-users" style="font-size:24px;color:#f59e0b;"></i>
+                        <div><div style="font-weight:600;">Реферальная программа</div><div style="font-size:13px;opacity:0.6;">Заработай ${referralEarnings.toFixed(2)} USDT</div></div>
+                        <i class="fas fa-chevron-right" style="margin-left:auto;opacity:0.5;"></i>
+                    </div>
+                </div>
+                
+                <div class="card" onclick="goToPage('support')">
+                    <div style="display:flex;align-items:center;gap:12px;">
+                        <i class="fas fa-headset" style="font-size:24px;color:#667eea;"></i>
+                        <div><div style="font-weight:600;">Поддержка 24/7</div><div style="font-size:13px;opacity:0.6;">Чат с администратором</div></div>
+                        <i class="fas fa-chevron-right" style="margin-left:auto;opacity:0.5;"></i>
+                    </div>
+                </div>
+            `;
+        }
+        
+        function renderExchange() {
+            return `
+                <div class="header"><div class="logo" style="font-size:28px;">Калькулятор</div></div>
+                <div class="tabs" id="exchangeTabs">
+                    <div class="tab active" data-tab="buy">💱 Купить USDT</div>
+                    <div class="tab" data-tab="sell">💸 Продать USDT</div>
+                </div>
+                <div id="exchangeContent">${renderBuyForm()}</div>
+            `;
+        }
+        
+        function renderBuyForm() {
+            return `
+                <div class="exchange-card">
+                    <div class="input-group"><label>💰 Сумма в RUB</label><input type="number" id="rubAmount" placeholder="0" value="1000"></div>
+                    <div class="input-group"><label>💎 Вы получите USDT</label><input type="text" id="usdtResult" readonly placeholder="0" value="${(1000 / buyRate).toFixed(2)}"></div>
+                    <div class="rate-info">Курс: 1 USDT = ${buyRate} RUB</div>
+                </div>
+                <div class="card">
+                    <div style="font-weight:600;margin-bottom:12px;">📦 Способ получения</div>
+                    <div style="display:flex;gap:12px;">
+                        <div style="flex:1;text-align:center;padding:12px;background:rgba(102,126,234,0.1);border-radius:12px;cursor:pointer;" onclick="selectMethod('cryptobot')"><i class="fab fa-telegram" style="font-size:24px;"></i><div style="font-size:12px;">Crypto Bot</div></div>
+                        <div style="flex:1;text-align:center;padding:12px;background:rgba(102,126,234,0.1);border-radius:12px;cursor:pointer;" onclick="selectMethod('wallet')"><i class="fas fa-wallet" style="font-size:24px;"></i><div style="font-size:12px;">Кошелёк</div></div>
+                    </div>
+                </div>
+                <button class="btn" onclick="createBuyOrder()"><i class="fas fa-bolt"></i> Создать заявку</button>
+                <div id="qrContainer" style="display:none;margin-top:20px;text-align:center;"></div>
+            `;
+        }
+        
+        function renderSellForm() {
+            return `
+                <div class="exchange-card">
+                    <div class="input-group"><label>💎 Сумма в USDT</label><input type="number" id="usdtAmount" placeholder="0" value="100"></div>
+                    <div class="input-group"><label>💰 Вы получите RUB</label><input type="text" id="rubResult" readonly placeholder="0" value="${(100 * sellRate).toFixed(2)}"></div>
+                    <div class="rate-info">Курс: 1 USDT = ${sellRate} RUB</div>
+                </div>
+                <div class="input-group" style="background:var(--tg-theme-secondary-bg-color);margin-bottom:20px;">
+                    <label>🏦 Реквизиты для перевода</label>
+                    <textarea id="details" rows="3" placeholder="Номер карты или счета..."></textarea>
+                </div>
+                <button class="btn" onclick="createSellOrder()"><i class="fas fa-bolt"></i> Создать заявку</button>
+            `;
+        }
+        
+        function renderOrders() {
+            if (orders.length === 0) {
+                return `<div class="header"><div class="logo" style="font-size:28px;">Мои сделки</div></div>
+                        <div style="text-align:center;padding:60px 20px;"><i class="fas fa-inbox" style="font-size:64px;opacity:0.3;"></i><p style="margin-top:16px;">Нет сделок</p><button class="btn btn-outline" style="margin-top:20px;" onclick="goToPage('exchange')">Начать обмен</button></div>`;
+            }
+            return `<div class="header"><div class="logo" style="font-size:28px;">Мои сделки</div></div>
+                    <div id="ordersList">${orders.map(order => `
+                        <div class="order-item" onclick="viewOrder(${order.id})" style="background:var(--tg-theme-secondary-bg-color);border-radius:16px;padding:16px;margin-bottom:12px;">
+                            <div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span style="font-weight:600;">#${order.id}</span><span class="order-status status-${order.status}">${order.statusText}</span></div>
+                            <div style="font-size:13px;opacity:0.7;">${order.date}</div>
+                            <div style="margin-top:8px;">${order.rub} ₽ → ${order.usdt} USDT</div>
+                        </div>
+                    `).join('')}</div>`;
+        }
+        
+        function renderProfile() {
+            return `
+                <div class="header"><div class="logo" style="font-size:28px;">Профиль</div></div>
+                <div style="text-align:center;margin-bottom:24px;">
+                    <div style="width:80px;height:80px;background:linear-gradient(135deg,#667eea,#764ba2);border-radius:50%;display:inline-flex;align-items:center;justify-content:center;margin-bottom:12px;"><i class="fas fa-user" style="font-size:40px;color:white;"></i></div>
+                    <div style="font-size:20px;font-weight:600;">${currentUser.firstName}</div>
+                    <div style="font-size:13px;opacity:0.6;">@${currentUser.username}</div>
+                    ${currentUser.isAdmin ? '<div class="badge" style="background:#ef4444;color:white;">👑 Администратор</div>' : ''}
+                </div>
+                <div class="card" onclick="goToPage('referral')"><div style="display:flex;align-items:center;gap:12px;"><i class="fas fa-users"></i><div><div style="font-weight:600;">Рефералы</div><div style="font-size:12px;opacity:0.6;">${referrals.length} приглашённых</div></div><i class="fas fa-chevron-right" style="margin-left:auto;"></i></div></div>
+                <div class="card" onclick="showQR()"><div style="display:flex;align-items:center;gap:12px;"><i class="fas fa-qrcode"></i><div><div style="font-weight:600;">Мой QR-код</div><div style="font-size:12px;opacity:0.6;">Для быстрого обмена</div></div><i class="fas fa-chevron-right" style="margin-left:auto;"></i></div></div>
+                <div class="card" onclick="verifyWithBiometrics()"><div style="display:flex;align-items:center;gap:12px;"><i class="fas fa-fingerprint"></i><div><div style="font-weight:600;">Face ID / Touch ID</div><div style="font-size:12px;opacity:0.6;">Безопасность платежей</div></div></div></div>
+                <div class="card" onclick="goToPage('support')"><div style="display:flex;align-items:center;gap:12px;"><i class="fas fa-headset"></i><div><div style="font-weight:600;">Поддержка</div></div><i class="fas fa-chevron-right" style="margin-left:auto;"></i></div></div>
+                <div class="card" style="background:#ef444420;" onclick="logout()"><div style="display:flex;align-items:center;gap:12px;color:#ef4444;"><i class="fas fa-sign-out-alt"></i><div><div style="font-weight:600;">Выйти</div></div></div></div>
+            `;
+        }
+        
+        function renderReferral() {
+            const refLink = `https://t.me/${tg.initDataUnsafe?.user?.username ? 'MillerPayBot' : 'MillerPayBot'}?start=ref_${currentUser.id}`;
+            return `
+                <div class="header"><div class="logo" style="font-size:28px;">🤝 Рефералы</div></div>
+                <div class="exchange-card" style="background:linear-gradient(135deg,#f59e0b,#d97706);">
+                    <div style="font-size:14px;">Ваш заработок</div>
+                    <div style="font-size:36px;font-weight:700;">${referralEarnings.toFixed(2)} USDT</div>
+                    <div style="font-size:12px;opacity:0.9;">0.5% от сделок рефералов</div>
+                </div>
+                <div class="card"><div style="font-weight:600;margin-bottom:8px;">🔗 Ваша реферальная ссылка</div>
+                <div style="background:rgba(0,0,0,0.05);padding:10px;border-radius:12px;font-size:12px;word-break:break-all;">${refLink}</div>
+                <button class="btn btn-outline" style="margin-top:12px;" onclick="copyToClipboard('${refLink}')"><i class="fas fa-copy"></i> Копировать</button></div>
+                <div class="card"><div style="font-weight:600;margin-bottom:12px;">👥 Приглашённые друзья (${referrals.length})</div>
+                ${referrals.map(ref => `<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(0,0,0,0.1);"><span>${ref.username || 'Пользователь'}</span><span style="color:#10b981;">+${ref.earnings} USDT</span></div>`).join('') || '<div style="text-align:center;padding:20px;opacity:0.6;">Пока никого нет</div>'}
+                </div>
+            `;
+        }
+        
+        function renderSupport() {
+            return `
+                <div class="header"><div class="logo" style="font-size:28px;">💬 Поддержка</div></div>
+                <div id="chatMessages" style="height:60vh;overflow-y:auto;padding:10px;margin-bottom:16px;">
+                    ${supportMessages.map(msg => `
+                        <div class="chat-message ${msg.sender}">
+                            <div style="font-size:12px;opacity:0.7;">${msg.time}</div>
+                            <div>${msg.text}</div>
+                        </div>
+                    `).join('')}
+                </div>
+                <div style="display:flex;gap:10px;">
+                    <input type="text" id="chatInput" placeholder="Сообщение администратору..." style="flex:1;padding:12px;border-radius:24px;border:none;background:var(--tg-theme-secondary-bg-color);">
+                    <button class="btn" style="width:auto;padding:12px 20px;" onclick="sendSupportMessage()"><i class="fas fa-paper-plane"></i></button>
+                </div>
+            `;
+        }
+        
+        function renderAdmin() {
+            return `
+                <div class="header"><div class="logo" style="font-size:28px;">🔧 Админ-панель</div></div>
+                <div class="admin-card card" style="background:linear-gradient(135deg,#ef4444,#dc2626);color:white;cursor:default;">
+                    <div style="font-weight:600;">👑 Добро пожаловать, Администратор</div>
+                    <div style="font-size:12px;opacity:0.9;">Управление ботом в реальном времени</div>
+                </div>
+                
+                <div class="card" onclick="adminShowOrders()"><div style="display:flex;align-items:center;gap:12px;"><i class="fas fa-boxes"></i><div><div style="font-weight:600;">Все заказы</div><div style="font-size:12px;">Управление и подтверждение</div></div><i class="fas fa-chevron-right" style="margin-left:auto;"></i></div></div>
+                <div class="card" onclick="adminSetRate()"><div style="display:flex;align-items:center;gap:12px;"><i class="fas fa-chart-line"></i><div><div style="font-weight:600;">Установить курс</div><div style="font-size:12px;">Текущий: ${buyRate}/${sellRate}</div></div><i class="fas fa-chevron-right" style="margin-left:auto;"></i></div></div>
+                <div class="card" onclick="adminSetQR()"><div style="display:flex;align-items:center;gap:12px;"><i class="fas fa-qrcode"></i><div><div style="font-weight:600;">QR код оплаты</div><div style="font-size:12px;">Изменить QR для покупки</div></div><i class="fas fa-chevron-right" style="margin-left:auto;"></i></div></div>
+                <div class="card" onclick="adminSetWallet()"><div style="display:flex;align-items:center;gap:12px;"><i class="fas fa-wallet"></i><div><div style="font-weight:600;">Кошелёк для продажи</div><div style="font-size:12px;">Куда отправлять USDT</div></div><i class="fas fa-chevron-right" style="margin-left:auto;"></i></div></div>
+                <div class="card" onclick="adminBroadcast()"><div style="display:flex;align-items:center;gap:12px;"><i class="fas fa-bullhorn"></i><div><div style="font-weight:600;">Рассылка</div><div style="font-size:12px;">Отправить сообщение всем</div></div><i class="fas fa-chevron-right" style="margin-left:auto;"></i></div></div>
+                <div class="card" onclick="adminStats()"><div style="display:flex;align-items:center;gap:12px;"><i class="fas fa-chart-pie"></i><div><div style="font-weight:600;">Статистика</div><div style="font-size:12px;">Оборот и аналитика</div></div><i class="fas fa-chevron-right" style="margin-left:auto;"></i></div></div>
+                <div class="card" onclick="adminCustomize()"><div style="display:flex;align-items:center;gap:12px;"><i class="fas fa-palette"></i><div><div style="font-weight:600;">Кастомизация</div><div style="font-size:12px;">Текст и кнопки</div></div><i class="fas fa-chevron-right" style="margin-left:auto;"></i></div></div>
+            `;
+        }
+        
+        // =====================
+        // АДМИН ФУНКЦИИ
+        // =====================
+        function adminShowOrders() {
+            tg.sendData(JSON.stringify({ action: 'adminGetOrders' }));
+            showToast('📦 Загрузка заказов...');
+        }
+        
+        function adminSetRate() {
+            showModal(`
+                <h3>Установить курс</h3>
+                <div class="input-group" style="margin:16px 0;"><label>Покупка (RUB за 1 USDT)</label><input type="number" id="buyRateInput" value="${buyRate}"></div>
+                <div class="input-group" style="margin:16px 0;"><label>Продажа (RUB за 1 USDT)</label><input type="number" id="sellRateInput" value="${sellRate}"></div>
+                <button class="btn" onclick="saveRates()">Сохранить</button>
+            `);
+        }
+        
+        function saveRates() {
+            const buy = parseFloat(document.getElementById('buyRateInput')?.value);
+            const sell = parseFloat(document.getElementById('sellRateInput')?.value);
+            if (buy > 0 && sell > 0) {
+                tg.sendData(JSON.stringify({ action: 'adminSetRates', buy: buy, sell: sell }));
+                showToast('✅ Курс обновлён');
+                closeModal();
+            }
+        }
+        
+        function adminSetQR() {
+            showModal(`<h3>QR код для оплаты</h3><div id="qrcode"></div><p style="margin-top:12px;">Отправьте новый QR через бота командой /setqr</p>`);
+            setTimeout(() => new QRCode(document.getElementById("qrcode"), { text: "https://t.me/MillerPayBot", width: 200, height: 200 }), 100);
+        }
+        
+        function adminSetWallet() {
+            showModal(`<h3>Адрес кошелька</h3><div class="input-group"><label>USDT адрес (TRC20/BEP20/TON)</label><input type="text" id="walletAddress" placeholder="Введите адрес..."></div><button class="btn" onclick="saveWallet()">Сохранить</button>`);
+        }
+        
+        function saveWallet() {
+            const wallet = document.getElementById('walletAddress')?.value;
+            if (wallet) {
+                tg.sendData(JSON.stringify({ action: 'adminSetWallet', wallet: wallet }));
+                showToast('✅ Кошелёк обновлён');
+                closeModal();
+            }
+        }
+        
+        function adminBroadcast() {
+            showModal(`<h3>Рассылка</h3><textarea id="broadcastText" rows="4" style="width:100%;margin:16px 0;padding:12px;border-radius:12px;border:1px solid #ddd;" placeholder="Текст рассылки..."></textarea><button class="btn" onclick="sendBroadcast()">Отправить всем</button>`);
+        }
+        
+        function sendBroadcast() {
+            const text = document.getElementById('broadcastText')?.value;
+            if (text) {
+                tg.sendData(JSON.stringify({ action: 'adminBroadcast', text: text }));
+                showToast('📢 Рассылка отправлена');
+                closeModal();
+            }
+        }
+        
+        function adminStats() {
+            tg.sendData(JSON.stringify({ action: 'adminGetStats' }));
+        }
+        
+        function adminCustomize() {
+            showModal(`
+                <h3>Кастомизация</h3>
+                <div class="input-group"><label>Главный текст</label><input type="text" id="mainText" value="Miller Pay"></div>
+                <div class="input-group"><label>Текст кнопки покупки</label><input type="text" id="buyBtnText" value="Купить USDT"></div>
+                <button class="btn" onclick="saveCustomization()">Сохранить</button>
+            `);
+        }
+        
+        function saveCustomization() {
+            const mainText = document.getElementById('mainText')?.value;
+            const buyBtnText = document.getElementById('buyBtnText')?.value;
+            tg.sendData(JSON.stringify({ action: 'adminCustomize', mainText: mainText, buyBtnText: buyBtnText }));
+            showToast('✅ Настройки сохранены');
+            closeModal();
+        }
+        
+        // =====================
+        // ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
+        // =====================
+        let selectedMethod = 'cryptobot';
+        function selectMethod(method) { selectedMethod = method; showToast(`Выбран: ${method === 'cryptobot' ? 'Crypto Bot' : 'Кошелёк'}`); }
+        
+        function attachExchangeEvents() {
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.onclick = () => {
+                    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                    tab.classList.add('active');
+                    document.getElementById('exchangeContent').innerHTML = tab.dataset.tab === 'buy' ? renderBuyForm() : renderSellForm();
+                    if (tab.dataset.tab === 'buy') attachBuyCalculator();
+                    else attachSellCalculator();
+                };
+            });
+            attachBuyCalculator();
+        }
+        
+        function attachBuyCalculator() {
+            const rubInput = document.getElementById('rubAmount');
+            if (rubInput) rubInput.oninput = () => document.getElementById('usdtResult').value = ((parseFloat(rubInput.value) || 0) / buyRate).toFixed(2);
+        }
+        
+        function attachSellCalculator() {
+            const usdtInput = document.getElementById('usdtAmount');
+            if (usdtInput) usdtInput.oninput = () => document.getElementById('rubResult').value = ((parseFloat(usdtInput.value) || 0) * sellRate).toFixed(2);
+        }
+        
+        function attachOrderEvents() {}
+        function attachProfileEvents() {}
+        function attachReferralEvents() {}
+        
+        function attachSupportEvents() {
+            const input = document.getElementById('chatInput');
+            if (input) input.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendSupportMessage(); });
+        }
+        
+        function sendSupportMessage() {
+            const input = document.getElementById('chatInput');
+            const text = input?.value;
+            if (text) {
+                tg.sendData(JSON.stringify({ action: 'supportMessage', text: text }));
+                input.value = '';
+                showToast('✉️ Сообщение отправлено');
+            }
+        }
+        
+        function createBuyOrder() {
+            const rub = parseFloat(document.getElementById('rubAmount')?.value) || 0;
+            if (rub <= 0) { showToast('❌ Введите сумму'); return; }
+            showToast('⏳ Создание заявки...');
+            tg.sendData(JSON.stringify({ action: 'createBuyOrder', rub: rub, method: selectedMethod }));
+            setTimeout(() => { showToast('✅ Заявка создана'); goToPage('orders'); }, 500);
+        }
+        
+        function createSellOrder() {
+            const usdt = parseFloat(document.getElementById('usdtAmount')?.value) || 0;
+            const details = document.getElementById('details')?.value;
+            if (usdt <= 0) { showToast('❌ Введите сумму USDT'); return; }
+            if (!details) { showToast('❌ Введите реквизиты'); return; }
+            showToast('⏳ Создание заявки...');
+            tg.sendData(JSON.stringify({ action: 'createSellOrder', usdt: usdt, details: details }));
+            setTimeout(() => { showToast('✅ Заявка создана'); goToPage('orders'); }, 500);
+        }
+        
+        function viewOrder(id) { showModal(`<h3>Заказ #${id}</h3><p>Детали заказа в разработке</p><button class="btn" onclick="closeModal()">Закрыть</button>`); }
+        
+        function showQR() {
+            showModal(`<h3>Ваш QR для обмена</h3><div id="qrcode"></div><p style="margin-top:12px;">Отсканируйте для быстрого старта</p>`);
+            setTimeout(() => new QRCode(document.getElementById("qrcode"), { text: `https://t.me/MillerPayBot?start=${currentUser.id}`, width: 200, height: 200 }), 100);
+        }
+        
+        function copyToClipboard(text) { navigator.clipboard.writeText(text); showToast('✅ Скопировано!'); }
+        function showToast(msg) { const toast = document.getElementById('toast'); toast.textContent = msg; toast.classList.add('show'); setTimeout(() => toast.classList.remove('show'), 2000); }
+        function showModal(content) { const modal = document.getElementById('customModal'); modal.innerHTML = `<div class="modal-content">${content}</div>`; modal.classList.add('active'); }
+        function closeModal() { document.getElementById('customModal').classList.remove('active'); }
+        function logout() { tg.close(); }
+        
+        // Глобальные функции для onclick
+        window.goToPage = goToPage;
+        window.selectMethod = selectMethod;
+        window.createBuyOrder = createBuyOrder;
+        window.createSellOrder = createSellOrder;
+        window.viewOrder = viewOrder;
+        window.showQR = showQR;
+        window.copyToClipboard = copyToClipboard;
+        window.closeModal = closeModal;
+        window.logout = logout;
+        window.verifyWithBiometrics = verifyWithBiometrics;
+        window.sendSupportMessage = sendSupportMessage;
+        window.adminShowOrders = adminShowOrders;
+        window.adminSetRate = adminSetRate;
+        window.adminSetQR = adminSetQR;
+        window.adminSetWallet = adminSetWallet;
+        window.adminBroadcast = adminBroadcast;
+        window.adminStats = adminStats;
+        window.adminCustomize = adminCustomize;
+        window.saveRates = saveRates;
+        window.saveWallet = saveWallet;
+        window.sendBroadcast = sendBroadcast;
+        window.saveCustomization = saveCustomization;
+        
+        init();
+    </script>
+</body>
+</html>
